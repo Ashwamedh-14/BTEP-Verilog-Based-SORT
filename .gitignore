@@ -23,6 +23,8 @@ proposal/main.*
 *.mp4
 *.avi
 *.txt
+*.zip
+*.tar.gz
 
 ## Tex Genrated Files
 *.aux
