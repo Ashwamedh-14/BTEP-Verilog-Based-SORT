@@ -38,3 +38,6 @@ proposal/main.*
 *.gz
 *.toc
 *.pdf
+
+!BTEP_Related/Final_Report/Figures/
+!BTEP_Related/Final_Report/Figures/**
