@@ -1,6 +1,5 @@
 # Directories
 sort/
-Poster/
 Figures/
 .venv
 __pycache__*
@@ -11,6 +10,7 @@ proposal/main.*
 *.vvp
 *.pdf
 *.jpeg
+*.jpg
 *.odp
 *.log
 *.svg
@@ -39,5 +39,6 @@ proposal/main.*
 *.toc
 *.pdf
 
+# Negations
 !BTEP_Related/Final_Report/Figures/
 !BTEP_Related/Final_Report/Figures/**
