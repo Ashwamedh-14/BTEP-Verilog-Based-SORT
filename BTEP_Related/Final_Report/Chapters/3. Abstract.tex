@@ -1,0 +1,29 @@
+\thispagestyle{plain}
+\begin{center}
+{\fontsize{14}{16}\selectfont \textbf{Abstract}}
+
+\vspace{1cm}
+
+\justifying
+\noindent This project presents a single-object tracking system based on the SORT framework and 
+adapted for a hardware-oriented implementation. The pipeline uses foreground subtraction to 
+extract a bounding box from each video frame, converts the detection into a SORT-compatible 
+state, and applies constant-velocity prediction with IoU-based gating for update decisions, 
+while the state, covariance, and noise terms are represented using compact fixed-point 
+formats and vectorized storage to support a Verilog controller. Validation was carried out 
+in two stages: first, raw MOG2 detections were compared against the reference SORT tracker, 
+where the best tuned configuration achieved a mean IoU of $0.1452$ compared with a near-zero 
+baseline of $0.0039$; second, the Verilog-generated hardware tracker output 
+(\texttt{detections\_sort.csv}) was compared directly with Python SORT reference tracks 
+(\texttt{tracks\_sort\_reference.csv}) using \texttt{Video/compare\_trackers.py} in 
+\texttt{cxcyhr} format, producing a mean IoU of 0.1332 and a mean center error of 1924.78 px 
+over 326 shared frames. These results show that the current Verilog tracker still diverges from 
+the reference SORT behavior, while the sweep results highlight the importance of noise tuning 
+when raw detections are compared against Kalman-filtered tracks.
+
+\vspace{0.75em}
+
+\noindent \emph{\textbf{Keywords:} Object tracking; SORT; Kalman filter; Fixed-point; 
+Hardware acceleration; IoU}
+
+\end{center}

@@ -2,7 +2,6 @@
 sort/
 Poster/
 Figures/
-BTEP_Related/
 .venv
 __pycache__*
 
@@ -36,3 +35,4 @@ proposal/main.*
 *.out
 *.gz
 *.toc
+*.pdf

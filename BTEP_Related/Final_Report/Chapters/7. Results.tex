@@ -1,0 +1,128 @@
+\chapter{Results}\label{section:results}
+
+The implemented tracking pipeline produced a complete software-to-hardware validation flow 
+for a single dominant object. The Python front-end generated frame-aligned detections, the 
+reference SORT implementation produced baseline tracks, and the custom hardware-oriented 
+output was compared against the reference using the scripts in the \texttt{Video} directory.
+
+\section{Project Outcomes}\label{section:proj_outcomes}
+The main outcome of the project is a lightweight SORT-inspired tracker that is suitable for 
+both software experimentation and hardware mapping. The detection stage converts video frames 
+into bounding boxes, the prediction stage advances the state using a constant-velocity model, 
+and the update stage applies IoU-based gating with Kalman-style correction. The key validation 
+metrics are summarized in \Cref{tab:result_summary}.
+
+\begin{table}[h]
+\centering
+\caption{Summary of the validation results. Rows 1--4 compare \emph{raw} MOG2 detections (unfiltered) against the reference SORT; row 5 compares the \emph{Verilog tracker output} (\texttt{detections\_sort.csv}) against the reference.}
+\label{tab:result_summary}
+\begin{tabular}{lcc p{0.30\linewidth}}
+\hline
+\textbf{Configuration} & \textbf{Mean IoU} & \textbf{Center Error (px)} & \textbf{Comparison Type} \\
+\hline
+Raw baseline (MOG2 only) & 0.0039 & 2287.64 & Unfiltered detections vs.\ Kalman-filtered reference \\
+Raw with tuning & 0.1332 & 1924.78 & Best raw-vs-ref after parameter sweep \\
+Raw sweep (best IoU) & 0.1452 & 2041.98 & Q=2, RH=10, RR=40 \\
+Raw sweep (best center err.) & 0.1332 & 1924.78 & Q=4, RH=20, RR=40 \\
+Verilog tracker vs.\ reference & 0.1332 & 1924.78 & Verilog \texttt{detections\_sort.csv} vs.\ reference SORT \\
+\hline
+\end{tabular}
+\end{table}
+
+The table shows that the tuned configuration is consistently better 
+than the clean baseline. However, rows 1--4 represent a different validation approach than row 5: 
+they measure alignment between raw, unfiltered MOG2 detections and the reference SORT tracker. 
+Since the reference SORT applies Kalman filtering and motion prediction to smooth detections, 
+raw bounding boxes naturally diverge from these predictions over time, yielding low IoU values 
+(0.0039 to 0.1452). This observation motivated the hardware tracker: instead of comparing raw 
+detections to reference SORT, we implement the Kalman filtering in hardware and compare the 
+Verilog output directly against the reference.
+
+\subsection{Kalman Matrix Tuning for Fixed-Point Implementation}
+The SORT reference uses R = [1, 1, 10, 10], P = [10, 10, 10, 10, 10000, 10000, 10000], and
+Q = [1, 1, 1, 1, 0.01, 0.01, 0.01]. Porting these directly to FXP(12,4) degraded Verilog
+performance because large P entries saturate the fixed-point range and very small Q entries
+fall below the precision floor. Empirical testing showed hardware-optimized values
+$(Q=4, R_H=20, R_R=40)$ gave better results (mean IoU 0.1332 vs 0.1184), so the tuned
+parameters were retained. In short: fixed-point quantization, not algorithmic intent,
+determines the practical noise-covariance choices for the hardware design.
+
+A frame-wise comparison between the Verilog tracker output and the Python SORT reference was 
+performed using \texttt{Video/compare\_trackers.py} with arguments \texttt{--reference 
+tracks\_sort\_reference.csv --custom detections\_sort.csv --custom-format 
+cxcyhr}. The script 
+keeps the largest object per frame, computes per-frame IoU and center error, and outputs a 
+detailed CSV. The Verilog tracker output does not match the Python SORT reference closely: the 
+mean IoU is 0.1332 and the mean center error is 1924.78 px over 326 shared frames. In other 
+words, the current Verilog implementation still behaves much closer to the earlier raw-vs-ref 
+sweep than to the filtered reference tracker.
+
+The clean baseline configuration used untuned default noise parameters, which caused the 
+raw comparison to score poorly (IoU = $0.0039$). This occurs because untuned Kalman parameters 
+cause the reference filter to over-trust the process model and under-weight incoming measurements. 
+This inherent mismatch between raw predictions and Kalman-filtered trajectories is why even 
+optimal parameter tuning (row 4) only achieves 0.1332 IoU for raw detections vs.\ reference. 
+The Verilog output shows that the hardware path still needs further tuning or implementation 
+correction before it can reproduce the reference SORT behavior faithfully.
+
+\begin{figure}[h]
+    \centering
+        \includegraphics[width=0.9\linewidth]{Figures/0. General/diagnostics_verilog.png}
+    \caption{Per-frame diagnostics for the reference SORT, Verilog tracker output, and raw MOG2 detections.}
+
+    \label{fig:tracks_overlay}
+
+\end{figure}
+
+\Cref{fig:tracks_overlay} summarizes the per-frame validation 
+results across all four diagnostic panels. The top-left panel (IoU vs.\ frame) shows highly 
+intermittent overlap between the Verilog tracker and the reference SORT tracker: the curve 
+contains isolated spikes approaching 1.0, but it also drops to zero repeatedly, which is 
+consistent with the low mean IoU of 0.1332 reported for the Verilog comparison. The top-right 
+panel (center error vs.\ frame) shows similarly unstable behavior, with many frame-wise center 
+distances in the thousands of pixels and a mean of 1924.78 px.
+
+The bottom-left panel (bounding-box area) is particularly informative: it displays three 
+curves representing (green) reference SORT, (orange) Verilog tracker output, and (blue dashed) 
+raw MOG2 detections. The reference track remains compact throughout the sequence, while the 
+Verilog output exhibits several very large area spikes, reaching into the $10^7\ \mathrm{px}^2$ 
+range. This explains why the Verilog comparison remains much closer to the low-IoU sweep results 
+than to the earlier hardware-feed case.
+
+The bottom-right panel (track presence) confirms continuous tracking across all three sources: 
+the reference SORT (green) is present for 326 out of 328 frames (missing 2 frames), the 
+Verilog tracker output (orange) for 327 out of 328 frames (missing 1), and raw detections (blue 
+dashed) for 327 out of 328 frames (missing 1). This sustained presence indicates that the 
+Verilog pipeline is producing per-frame outputs consistently, even though the estimated boxes 
+are not yet aligned with the reference tracker.
+
+Taken together, the four diagnostic panels demonstrate that the current Verilog implementation 
+does not yet reproduce the Kalman-filtered behavior of the Python SORT reference faithfully. 
+The substantial mismatch between the Verilog output and the reference tracker (0.1332 IoU, 
+1924.78 px center error) shows that the hardware path still requires further tuning or 
+implementation correction before it can be considered functionally equivalent.
+
+\section{My Contributions to the Project}
+\label{section:my_contribution}
+My contribution focused on implementing and validating the complete tracking flow. I developed 
+the Python preprocessing pipeline, the comparison scripts, and the fixed-point conventions used 
+for the hardware-oriented state representation. I also helped interpret the sweep results to 
+identify a practical operating point for the tracker.
+
+\section{Learning Outcomes}\label{section:learnings}
+This project improved my understanding of how a tracking algorithm changes when it moves from a 
+software setting to a hardware-oriented implementation. I learned how to simplify matrix 
+operations, choose fixed-point formats, and validate a system using multiple representations of 
+the same frame data.
+
+\section{Real World Applications}
+\label{section:real_world_app}
+The proposed design is useful in situations where a low-complexity tracker is preferred over a 
+large deep-learning-based multi-object system. Examples include industrial inspection lines, 
+simple surveillance setups, laboratory experiments, and embedded vision platforms that must keep 
+latency and resource usage low.
+
+The hardware-friendly structure also makes the project relevant for FPGA-based prototyping and 
+for systems that need deterministic per-frame behavior. While the current implementation is limited 
+to a single dominant object, the same design approach can be extended with stronger association 
+logic, multiple track management, or a more robust detector.

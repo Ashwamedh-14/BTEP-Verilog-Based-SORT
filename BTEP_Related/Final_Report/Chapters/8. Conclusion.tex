@@ -1,0 +1,47 @@
+\chapter{Conclusion}\label{section:conclusions}
+
+\section{Overall Conclusion}
+This project demonstrated that a SORT-inspired tracker can be expressed in a hardware-friendly 
+form without changing the essential predict-update structure. The methodology combined background 
+subtraction, bounding-box selection, constant-velocity prediction, IoU-based gating, and a compact 
+Kalman-style update path. The same data stream was then used to compare raw detections against the 
+reference SORT tracker, and to compare the Verilog-generated tracker output directly against the 
+reference implementation, giving a practical way to validate the design at both stages.
+
+The results show that the tuned configuration provides a better match to the reference tracker 
+than the untuned baseline, but the current Verilog output still diverges substantially from the 
+reference SORT behavior. The project therefore demonstrates a complete hardware validation flow, 
+while also showing that the tracker still requires further tuning or implementation correction 
+before it can be considered functionally equivalent to the Python reference.
+
+\section{Project Limitations}
+\begin{itemize}
+	\item The current design assumes a single dominant object and relies on foreground 
+    segmentation, so its robustness drops when the mask becomes unstable or when the object 
+    is briefly lost.
+	\item The comparison pipeline focuses on frame-wise agreement rather than long-term 
+    multi-object identity, so it is best suited to controlled single-target sequences.
+	\item The fixed-point representation (FXP(12,4) for covariance, FXP(8,8) for aspect ratios) 
+    simplifies hardware mapping but limits numerical flexibility. In particular, small process 
+    noise values (e.g., $Q = 0.01$ in the SORT reference) fall below the precision floor, and 
+    large velocity covariances (e.g., $P[4:6] = 10000$ in the reference) saturate the representable 
+    range. As a result, direct porting of reference Kalman parameters degrades performance, and 
+    empirical re-tuning for the target fixed-point format is necessary.
+    \item The tuned parameters (Q=4, R\_H=20, R\_R=40) are specific to the current hardware 
+    implementation and may not generalize to different quantization schemes or physical settings.
+\end{itemize}
+
+\section{Future Work}
+\begin{itemize}
+	\item Improve detector stability so that the tracker can handle intermittent 
+    foreground-segmentation noise more reliably.
+	\item Add more flexible association logic and extend the architecture to handle 
+    multiple objects while retaining the fixed-point control structure.
+	\item Introduce a stronger motion model, better occlusion handling, and explicit 
+    track re-identification for cluttered scenes.
+	\item Develop an automated parameter-tuning framework that adapts Kalman noise covariances 
+    to the target fixed-point format, accounting for quantization limits and precision floors. 
+    This would enable faster porting to different hardware platforms with varying bit-widths.
+	\item Evaluate the design on a wider range of videos and benchmark the hardware 
+    implementation against area, latency, and power constraints on an FPGA target.
+\end{itemize}
